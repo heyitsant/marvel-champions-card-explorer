@@ -16,3 +16,9 @@ html{scroll-behavior:smooth;scroll-padding-top:22px}body{background:#e8ebef;colo
 /* Keep the sharing checkbox aligned with its label in both deck forms. */
 .account-content form label:has(input[type="checkbox"]){display:flex;align-items:center;gap:.7rem;line-height:1.4;cursor:pointer}
 .account-content form label input[type="checkbox"]{appearance:auto;width:1.1rem;height:1.1rem;min-width:1.1rem;flex:0 0 1.1rem;margin:0;padding:0;accent-color:#d7253c;cursor:pointer}
+
+/* Saved deck view switch */
+.saved-switch{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.25rem 0}
+.saved-switch-button{border:1px solid #bdc6d2;border-radius:4px;background:#fff;color:#172339;padding:.65rem 1rem;font:inherit;font-weight:700;cursor:pointer}
+.saved-switch-button[aria-pressed="true"]{background:#cf263c;border-color:#cf263c;color:#fff}
+.saved-switch-button:focus-visible{outline:3px solid #eaa51b;outline-offset:2px}
