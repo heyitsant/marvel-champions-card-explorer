@@ -10,7 +10,29 @@
  function paintOptions(){
   if(loading){options.textContent='Loading your packs…';return}if(loadError){options.textContent=loadError;return}options.innerHTML='';
   if(!packs.length){options.textContent='No custom packs yet. Select Manage packs to create one.';return}
-  for(const p of packs){let label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=selected.has(p.id);box.addEventListener('change',()=>{if(box.checked)selected.add(p.id);else selected.delete(p.id)});label.append(box,document.createTextNode(`${p.name} · ${p.cards.reduce((n,c)=>n+c.qty,0)} cards`));options.appendChild(label)}
+  for(const p of packs){
+   const row=document.createElement('div');row.className='pack-option';
+   const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=selected.has(p.id);
+   box.addEventListener('change',()=>{if(box.checked)selected.add(p.id);else selected.delete(p.id)});
+   label.append(box,document.createTextNode(`${p.name} · ${p.cards.reduce((n,c)=>n+c.qty,0)} cards`));row.appendChild(label);
+   const details=document.createElement('details');details.className='pack-preview';
+   const summary=document.createElement('summary');summary.textContent='View cards';details.appendChild(summary);
+   const list=document.createElement('ul');details.appendChild(list);
+   function renderPreview(){
+    list.replaceChildren();
+    if(!all.length){const item=document.createElement('li');item.textContent='Card details are still loading. Open this list again shortly.';list.appendChild(item);return}
+    for(const entry of p.cards){
+     const item=document.createElement('li'),card=all.find(c=>c.code===entry.code);
+     item.appendChild(document.createTextNode(`${entry.qty}× `));
+     if(card){const button=document.createElement('button');button.type='button';button.className='pack-preview-card';button.textContent=card.name||'Unnamed card';button.onclick=()=>openCard(card);item.appendChild(button)}
+     else item.appendChild(document.createTextNode('Card unavailable'));
+     const info=document.createElement('small');info.textContent=` #${entry.code}${card?.pack_name?' · '+card.pack_name:''}`;item.appendChild(info);list.appendChild(item);
+    }
+    if(!p.cards.length){const item=document.createElement('li');item.textContent='No cards in this pack.';list.appendChild(item)}
+   }
+   details.addEventListener('toggle',()=>{if(details.open)renderPreview()});
+   row.appendChild(details);options.appendChild(row);
+  }
  }
  async function refresh(){
   const id=Member.user?.id,run=++requestId;if(!id){currentUser=null;packs=[];selected.clear();loading=false;loadError='';options.textContent='Sign in to use custom packs.';return}
