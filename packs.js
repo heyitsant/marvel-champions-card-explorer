@@ -6,7 +6,15 @@
  let packs=[],selected=new Set(),loading=true,loadError='',currentUser=null,requestId=0,draft=null;
  const allowed=c=>c&&types.has(c.type_code)&&(['basic',...aspects].includes(c.faction_code))&&!c.card_set_code&&!c.card_set_type_name_code&&!c.linked_to_code&&!c.hidden&&!c.permanent&&Number(c.deck_limit)>0;
  function notify(text){const e=body.querySelector('.pack-message');if(e)e.textContent=text}
- function screen(html){body.innerHTML=`<button type="button" class="close account-close" aria-label="Close">×</button>${html}<p class="pack-message" role="status"></p>`;body.querySelector('.account-close').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()}
+ function screen(html,editing=false){
+  body.classList.toggle('pack-editing',editing);
+  const close='<button type="button" class="close account-close" aria-label="Close">×</button>';
+  const message='<p class="pack-message" role="status" aria-live="polite"></p>';
+  body.innerHTML=editing
+   ? `<div class="pack-editor-main">${close}${html}</div><footer class="pack-editor-footer">${message}<div class="pack-actions"><button type="button" class="generate" id="save-pack">Save pack</button><button type="button" class="exportbutton" id="back-packs">Back</button></div></footer>`
+   : `${close}${html}${message}`;
+  body.querySelector('.account-close').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal();
+ }
  function paintOptions(){
   if(loading){options.textContent='Loading your packs…';return}if(loadError){options.textContent=loadError;return}options.innerHTML='';
   if(!packs.length){options.textContent='No custom packs yet. Select Manage packs to create one.';return}
@@ -56,7 +64,7 @@
   draft={id:pack?.id||null,name:pack?.name||'',cards:pack?.cards.map(c=>({...c}))||[]};
   if(initialCard)draft.cards.push({code:initialCard.code,qty:1});
   const costs=[...new Set(all.filter(allowed).filter(c=>c.cost!==null&&c.cost!==undefined&&c.cost!=='').map(c=>String(c.cost)))].sort((a,b)=>Number(a)-Number(b));
-  screen(`<h2>${pack?'Edit':'Create'} custom pack</h2><label for="pack-name">Pack name</label><input type="text" id="pack-name" maxlength="100" value="${esc(draft.name)}"><div class="pack-builder-layout"><section class="pack-browser"><h3>Find cards</h3><label for="pack-search">Card name or number</label><input type="search" id="pack-search" placeholder="Search by name or card number" autocomplete="off"><div class="pack-filters"><label>Type<select id="pack-type">${optionMarkup('type','types')}</select></label><label>Aspect<select id="pack-aspect">${optionMarkup('faction','aspects')}</select></label><label>Set<select id="pack-set">${optionMarkup('pack','sets')}</select></label><label>Cost<select id="pack-cost"><option value="">Any cost</option>${costs.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label></div><p class="collection-help" id="pack-aspect-hint" aria-live="polite"></p><p class="pack-search-count" id="pack-count" aria-live="polite"></p><div class="pack-results" id="pack-results"></div></section><section class="pack-selection"><h3>Cards in this pack</h3><p class="collection-help">Select a card name to see its full details.</p><div id="pack-cards"></div></section></div><div class="pack-actions"><button type="button" class="generate" id="save-pack">Save pack</button><button type="button" class="exportbutton" id="back-packs">Back</button></div>`);
+  screen(`<h2>${pack?'Edit':'Create'} custom pack</h2><label for="pack-name">Pack name</label><input type="text" id="pack-name" maxlength="100" value="${esc(draft.name)}"><div class="pack-builder-layout"><section class="pack-browser"><h3>Find cards</h3><label for="pack-search">Card name or number</label><input type="search" id="pack-search" placeholder="Search by name or card number" autocomplete="off"><div class="pack-filters"><label>Type<select id="pack-type">${optionMarkup('type','types')}</select></label><label>Aspect<select id="pack-aspect">${optionMarkup('faction','aspects')}</select></label><label>Set<select id="pack-set">${optionMarkup('pack','sets')}</select></label><label>Cost<select id="pack-cost"><option value="">Any cost</option>${costs.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label></div><p class="collection-help" id="pack-aspect-hint" aria-live="polite"></p><p class="pack-search-count" id="pack-count" aria-live="polite"></p><div class="pack-results" id="pack-results"></div></section><section class="pack-selection"><h3>Cards in this pack</h3><p class="collection-help">Select a card name to see its full details.</p><div id="pack-cards"></div></section></div>`,true);
   body.querySelector('#pack-search').oninput=results;for(const id of ['pack-type','pack-aspect','pack-set','pack-cost'])body.querySelector('#'+id).onchange=results;
   body.querySelector('#save-pack').onclick=save;body.querySelector('#back-packs').onclick=list;draw();
  }
