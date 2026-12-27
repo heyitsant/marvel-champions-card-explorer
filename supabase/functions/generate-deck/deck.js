@@ -38,7 +38,7 @@ function identityCompatible(card,context){
  }
  return true;
 }
-function build(cards,hero,aspect,size,rng=Math.random,ownedPacks=null){
+function build(cards,hero,aspect,size,rng=Math.random,ownedPacks=null,packCards=[]){
  const owned=c=>ownedPacks===null || (c.pack_code && ownedPacks.has(c.pack_code));
  if(!hero||!owned(hero))throw Error("The selected hero’s pack is not in your owned sets. Select the pack first.");
  if(!hero||!hero.card_set_code)throw Error('This hero does not have enough set information in MarvelCDB to build a deck.');
@@ -54,15 +54,28 @@ function build(cards,hero,aspect,size,rng=Math.random,ownedPacks=null){
  const used=new Map();for(const e of entries){const k=identityKey(e.card);used.set(k,(used.get(k)||0)+e.qty)}
  const context=identityContext(hero,other);
  const identityNames=new Set([normalize(hero.name),normalize(hero.subname),normalize(other.name),normalize(other.subname)].filter(Boolean));
- const pool=shuffle(cards.filter(c=>{
+ const eligible=c=>{
   const t=String(c.real_text||c.text||'').replace(/<[^>]*>/g,' ');
   return owned(c)&&eligibleTypes.has(c.type_code)&&[aspect,'basic'].includes(c.faction_code)&&!c.card_set_code&&!c.card_set_type_name_code&&!c.linked_to_code&&!c.hidden&&!permanent(c)&&!c.restrictions&&identityCompatible(c,context)&&!/deck[ -]?building|only include|only be included|only in (?:a|your) deck|only include this|(?:hero|identity|alter-ego) (?:only|required)/i.test(t)&&Number(c.deck_limit)>0&&!(c.is_unique&&[normalize(c.name),normalize(c.subname)].some(n=>n&&identityNames.has(n)));
- }),rng);
+ };
+ const packed=[];
+ for(const item of packCards){
+  const card=cards.find(c=>c.code===item.code),qty=item.qty;
+  if(!card)throw Error(`Custom pack card #${item.code} was not found in MarvelCDB.`);
+  if(!Number.isInteger(qty)||qty<1)throw Error(`Invalid quantity for ${card.name}.`);
+  if(!eligible(card))throw Error(`${card.name} cannot be used with this hero, aspect or selected sets. Check its requirements and your owned sets.`);
+  const k=identityKey(card),prior=used.get(k)||0,max=Math.min(Number(card.deck_limit)||0,card.is_unique?1:3);
+  if(prior+qty>max)throw Error(`Custom packs exceed the deck limit for ${card.name} (maximum ${max}).`);
+  used.set(k,prior+qty);packed.push({card,qty,signature:false,counts:true,customPack:true});count+=qty;
+ }
+ if(count>size)throw Error(`The hero cards and custom packs contain ${count} cards, exceeding your ${size}-card deck. Choose fewer pack cards or a larger deck size.`);
+ const pool=shuffle(cards.filter(eligible),rng);
  const added=[];
  for(const c of pool){if(count>=size)break;const k=identityKey(c),prior=used.get(k)||0;const max=Math.min(Number(c.deck_limit)||0,c.is_unique?1:3);if(prior>=max)continue;const qty=Math.min(size-count,max-prior,1+Math.floor(rng()*max));added.push({card:c,qty,signature:false,counts:true});used.set(k,prior+qty);count+=qty}
  if(count<size)throw Error(`Only ${count} eligible cards could be assembled from the available data. Try choosing more sets, another hero, or a smaller deck size.`);
- if(!added.some(e=>e.card.faction_code===aspect))throw Error('No eligible cards were found for the chosen aspect.');
- return {hero,aspect,size,entries:entries.concat(added)};
+ if(!packed.concat(added).some(e=>e.card.faction_code===aspect))throw Error('No eligible cards were found for the chosen aspect.');
+ const combined=new Map();for(const e of packed.concat(added)){const prior=combined.get(e.card.code);if(prior){prior.qty+=e.qty;prior.customPack=prior.customPack||e.customPack}else combined.set(e.card.code,{...e})}
+ return {hero,aspect,size,entries:entries.concat([...combined.values()])};
 }
 function curve(deck){const m=new Map();for(const e of deck.entries){if(!e.counts)continue;const c=e.card;const k=c.cost_star?'X':(c.cost===null||c.cost===undefined||c.cost===''?'No cost':String(c.cost));m.set(k,(m.get(k)||0)+e.qty)}return [...m].sort((a,b)=>{let x=Number(a[0]),y=Number(b[0]);return (Number.isFinite(x)?x:999)-(Number.isFinite(y)?y:999)||a[0].localeCompare(b[0])})}
 global.DeckBuilder={build,curve,identityContext,identityCompatible};
